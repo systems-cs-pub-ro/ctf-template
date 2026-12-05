@@ -18,6 +18,9 @@ jobs:
       - name: Check shell scripts
         run: |
           shellcheck -x make-src clean-src public-src private-src pack-public pack-private \
-            check-challenge util/challenge-paths util/make-challenge util/pack-common
+            check-challenge util/challenge-paths util/make-challenge util/pack-common \
+            install.sh run.sh stop.sh app/scripts/*.sh
       - name: Validate sample challenges
         run: ./check-challenge sample
+      - name: Test the checker and author API
+        run: npm test
