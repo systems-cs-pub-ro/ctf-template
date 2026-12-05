@@ -1,75 +1,124 @@
 # CTF Name
 
-The CTF (Capture the Flag) Template (TODO: Name) contest takes place on (TODO: date).
+The CTF (Capture the Flag) Template helps authors build, check, package, and deploy
+challenge files for a contest.
 
-Challenges are split in categories and each category contains several challenges. Each category is a folder and each challenge is a folder in its category folder. Categories are listed in the `config` file:
-```
+Challenges are grouped into category directories listed in `config`. Edit the
+categories, the archive timestamp, and the expected flag prefix for your event.
+
+```bash
 categories="crypto exploit misc reverse web sample"
+tar_mtime="2016-09-01"
+flag_prefix="OWASPCTF"
 ```
-The `config` file also defines the timestamp to use for challenge archives. You need this to keep archive files identical if created using the same contents but at different timestamps; it means identical checksums that can then be verified by participants.
 
 ## Creating a Challenge
 
-A challenge is created as a subfolder in its category folder. A sample challenge folder is `sample/piece_of_pie/` with the contents below:
-```
+Create a directory under its category, following the layout in
+[`sample/piece_of_pie/`](sample/piece_of_pie/).
+
+```text
 sample/piece_of_pie/
-|-- README.md
-|-- public/
-|   `-- piece_of_pie*
-|-- flag
-|-- sol/
-|   `-- exploit.py
-`-- src/
-    |-- .gitignore
-    |-- Makefile
-    `-- piece_of_pie.c
+├── README.md
+├── flag
+├── public/
+├── sol/
+└── src/
+    └── Makefile
 ```
-As above, the challenge folder must have:
-* a `README.md` similar to the one in the `sample/piece_of_pie` folder that provides:
-  * the challenge title
-  * the challenge description, also showing hints and score
-  * a description of the vulnerability
-  * a description of the exploit/solution
-  * instructions on deploying it and its required environment
-* a `flag` file containing the flag to be captured;
-* a `src/` subfolder used for building the challenge. It must provide a `Makefile` file with a `clean` and `public` target (possibly a `private` target). If building source code files, provide a `.gitignore` file that ignores output files (such as executables). The relevant output files are to be placed in the `public/` subfolder.
-* a `sol/` subfolder containing the solution/exploit script. It is recommended to name it `exploit.py` or similar.
-* a `public/` subfolder where build results from the `src/` subfolder and additional required files are to be placed. The contents of this folder are to be packed into the challenge archive that will be be published to the participants.
-* an optional `private/` subfolder folder where private build results from the `src/` subfolder are to be placed. The contents of this folder are to be packed into the challenge archive that will be be deployed privately in the CTF infrastructure.
+
+- `README.md` describes the challenge, hints, score, vulnerability, solution, and
+  deployment environment.
+- `flag` contains a unique, nonempty flag, such as `OWASPCTF{example}`.
+- `src/` contains the build files. Its Makefile needs `clean` and `public`
+  targets and may include a `private` target.
+- `sol/` contains the author's solution.
+- `public/` contains the files distributed to participants.
+- An optional `private/` contains files for the contest infrastructure.
+
+### Checking a Challenge
+
+Run the checker with Node.js 22 or later. Specify challenge paths or category names.
+With no arguments it checks all configured challenges. GitHub Actions checks
+`sample/` on pushes and pull requests.
+
+```bash
+./check-challenge sample
+./check-challenge sample/piece_of_pie
+```
+
+The checker validates the layout, Makefile targets, README sections, flag format, and
+duplicate flags. It reports exact flag bytes in public files, sensitive paths such as
+`sol/`, `.git/`, and `.env`, and exact copies of nonempty files from the same
+challenge's `private/` directory. Missing README sections are warnings. Errors
+produce a nonzero exit status.
+
+The scanner does not decode flags encoded with Base64 or other transformations. It
+does not unpack nested archives or detect partial copies of private files. Review
+public artifacts for these cases before publishing.
 
 ## Packing a Challenge
 
-After creating the challenge, we create a `.tar` file that will be published to the participants. The name of the `.tar` file will consist of the challenge folder name and the MD5 sum of the archive, such that participants can check they have the correct file.
+Use Bash, GNU tar, GNU coreutils, and Make for the template scripts. Pass one or more
+challenge paths, or omit them to process all configured categories. Explicit relative
+paths resolve from the calling directory first and then from the repository. The
+configuration is loaded from the repository.
 
-We use the `pack-public` script to create a challenge archive. We either pass it the path to the challenge subfolder (multiple arguments are allowed) or we run it with no arguments, in which case it walks through all challenge subfolders. A sample run is:
+```bash
+./make-src sample/piece_of_pie
+./public-src sample/piece_of_pie
+./check-challenge sample/piece_of_pie
+./pack-public sample/piece_of_pie
 ```
-$ ls
-crypto  exploit  misc  reverse  sample  web  README.md  clean-src  config  make-src  pack-private  pack-public  private-src  public-src
 
+`make-src` runs the default build target. `clean-src`, `public-src`, and
+`private-src` run the corresponding Makefile targets. `pack-public` and
+`pack-private` package the respective directories into `<challenge>_<md5>.tar` in
+the calling directory. Keep public and private distributions separate.
 
-$ ./pack-public
-Packing public for sample/piece_of_pie ...
+Both packers use the same fixed timestamp, sorted entries, numeric owner and group
+`0:0`, and normalized permissions. Given the same entries, file content, and
+executable bits, they generate the same archive with GNU tar. These changes affect
+the tar headers and may reorder entries compared with the original packers. Keep
+the published checksum for an existing download and publish a new checksum for
+any regenerated archive. MD5 here identifies archive content and is also part of
+the filename. The web interface records SHA-256 as well.
 
+## Author Web Interface
 
-$ ls
-crypto   misc     sample  README.md  config    pack-private  piece_of_pie_43990b11e9561be8a952cadc23a9caf4.tar  public-src
-exploit  reverse  web     clean-src  make-src  pack-public   private-src
+Start Docker Engine or Docker Desktop with the Compose plugin. On Debian and Ubuntu,
+`./install.sh` reads `apt-packages.txt` and builds the application image.
 
-
-$ md5sum piece_of_pie_43990b11e9561be8a952cadc23a9caf4.tar
-43990b11e9561be8a952cadc23a9caf4  piece_of_pie_43990b11e9561be8a952cadc23a9caf4.tar
+```bash
+./run.sh
+./stop.sh
 ```
-After running the `pack-public` script, we get the `piece_of_pie_43990b11e9561be8a952cadc23a9caf4.tar` file: the challenge folder name `piece_of_pie` followed by the MD5 sum of the file.
 
-There are similar scripts to automate other actions. They are invoked similar to the `pack-public` script:
-* the `make-src` script builds result files in the `src/` subfolder; it invokes `make` in the `src/` subfolder;
-* the `clean-src` script cleans output and intermediary files the `src/` subfolder; it invokes `make clean` in the `src/` subfolder;
-* the `public-src` script copies result files from the `src/` subfolder to the `public/` subfolder; it invokes `make public` in the `src/` subfolder;
-* the `private-src` script copies private files (for deployment use only, not available to participants) from the `src/` subfolder to the `private/` subfolder;
-* the `pack-private` script creates a private challenge archive from the `private/` subfolder.
+Open `http://127.0.0.1:8080` and sign in with the token printed by `run.sh`.
+Re-running the script asks before recreating an existing instance. The workspace,
+token, archives, and logs persist across restarts.
+
+The published port binds to `127.0.0.1` by default. You can set `CTF_PORT` to change
+the port, `CTF_BIND` to an explicit LAN address for LAN access, and `CTF_TIMEZONE`
+to change batch dates from UTC. Use `CTF_WORKSPACE` to point to a different
+checkout of this template.
+
+- **Challenges:** Select a challenge and adjust its public and private file lists.
+  Review the planned archive contents and validation results before creating it.
+  An empty private selection generates no private archive.
+- **Import:** Upload a folder or a ZIP or TAR archive. Choose a category, review its
+  files, and confirm the import. Existing challenges are protected from overwrites.
+- **Archives:** Review batches in `Challenges/`, including manifests and checksums.
+  Use **Check** to recalculate both hashes, or inspect the archive and compare it with
+  the previous batch.
+- **History & undo:** Restore deleted challenge folders, archives, and batches, or
+  undo a batch creation or import. The local log is in `.ctf-author/events.jsonl`.
+
+For the API, manifest, and storage layout, see [Architecture](app/ARCHITECTURE.md).
 
 ## Deploying a Challenge
 
-Deploying a challenge usually requires a virtual machine where to deploy it. We will use virtual machines in the [NCIT Cluster in UPB](http://curs.pub.ro/index.php/projects/projects-cursuri-upb/17-general/general/13-ncit-cluster-homepage) and the [xinetd-based approach](https://github.com/pwning/docs/blob/master/suggestions-for-running-a-ctf.markdown#remote) for deploying challenge binaries and flags. The `utils/` subfolder contains helpful scripts for setting up and using the infrastructure.
-
-For flags we use the `TODO_CTF` prefix followed by a random string in curly brackets, e.g. `TODO_CTF{jumping_Jehoshaphat}`. Unless otherwise stated, we place flag files in `/home/ctf/flag` on the remote system.
+Deploy private challenge files to the contest infrastructure and distribute the
+public archives separately. Provide the required environment and deployment steps in
+each challenge README. The `util/` directory contains the original template's setup
+helpers. The sample expects the flag at `/home/ctf/flag`.

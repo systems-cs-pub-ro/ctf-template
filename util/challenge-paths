@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+
+# Resolve explicit paths from the caller first, then from the repository.
+for_each_challenge() {
+    local root=$1 callback=$2 categories=$3 challenge category
+    shift 3
+
+    if (( $# )); then
+        for challenge in "$@"; do
+            if [[ "$challenge" != /* && ! -d "$challenge" ]]; then
+                challenge="$root/$challenge"
+            fi
+            if [[ ! -d "$challenge" ]]; then
+                printf 'Challenge directory not found: %s\n' "$challenge" >&2
+                return 1
+            fi
+            "$callback" "$challenge"
+        done
+        return
+    fi
+
+    local -a category_names
+    read -r -a category_names <<< "$categories"
+    for category in "${category_names[@]}"; do
+        for challenge in "$root/$category"/*; do
+            if [[ -d "$challenge" ]]; then
+                "$callback" "$challenge"
+            fi
+        done
+    done
+}
