@@ -7,6 +7,10 @@ const publicDirectory = path.join(import.meta.dirname, 'public');
 const assets = new Map([
   ['/', ['index.html', 'text/html']],
   ['/app.js', ['app.js', 'text/javascript']],
+  ['/ui.js', ['ui.js', 'text/javascript']],
+  ['/archives.js', ['archives.js', 'text/javascript']],
+  ['/challenges.js', ['challenges.js', 'text/javascript']],
+  ['/import-dialog.js', ['import-dialog.js', 'text/javascript']],
   ['/style.css', ['style.css', 'text/css']],
 ]);
 
