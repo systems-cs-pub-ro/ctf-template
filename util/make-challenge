@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+target=$1
+shift
+root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+# shellcheck source=config
+source "$root/config"
+# shellcheck source=util/challenge-paths
+source "$root/util/challenge-paths"
+
+build_challenge() {
+    local challenge=$1
+    if [[ -d "$challenge/src" ]]; then
+        local -a args=()
+        if [[ -n "$target" ]]; then args+=("$target"); fi
+        make -C "$challenge/src" "${args[@]}"
+    fi
+}
+
+for_each_challenge "$root" build_challenge "$categories" "$@"
