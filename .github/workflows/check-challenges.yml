@@ -1,0 +1,23 @@
+name: Check challenges
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check shell scripts
+        run: |
+          shellcheck -x make-src clean-src public-src private-src pack-public pack-private \
+            check-challenge util/challenge-paths util/make-challenge util/pack-common
+      - name: Validate sample challenges
+        run: ./check-challenge sample
